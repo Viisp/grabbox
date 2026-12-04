@@ -11,11 +11,12 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from PySide6.QtCore import QObject, Signal
 
-from .config import CATEGORIES, category_of
+from .config import CATEGORIES, ROOT, category_of
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/124.0 Safari/537.36")
 _ids = itertools.count(1)
+FFMPEG_DIR = ROOT / "bin"   # ffmpeg.exe livré avec l'installeur ; sinon celui du PATH
 MAX_PARALLEL = 4        # téléchargements simultanés ; les autres attendent
 MAX_PAGE_FILES = 80     # ressources prises sur une même page
 MAX_PROBES = 6          # analyses de liens simultanées
@@ -391,6 +392,8 @@ class Manager(QObject):
             "paths": {"home": self.cfg.folder(job.category)}, "outtmpl": "%(title).100B.%(ext)s",
             "progress_hooks": [hook], "postprocessor_hooks": [post],
         }
+        if (FFMPEG_DIR / "ffmpeg.exe").exists():
+            opts["ffmpeg_location"] = str(FFMPEG_DIR)
         if job.mode == "audio":
             opts["format"] = "bestaudio/best"
             opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}]

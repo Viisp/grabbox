@@ -1,7 +1,7 @@
 """Composants maison : carte, ligne de réglage, interrupteur, contrôle segmenté, sélecteur, progression."""
 from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import icons
@@ -88,7 +88,7 @@ class Row(QWidget):
             lay.addWidget(ic, 0, Qt.AlignVCenter)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(label(title, "h2"))
+        texts.addWidget(Elided(title, "h2"))
         if desc:
             d = Elided(desc, "faint")
             texts.addWidget(d)
@@ -140,28 +140,117 @@ class Toggle(QAbstractButton):
         p.drawEllipse(QRectF(4 + (self.width() - d - 8) * self._x, (self.height() - d) / 2, d, d))
 
 
-class Segmented(QFrame):
+class Segmented(QWidget):
+    """Choix exclusif : une pastille glisse d'une option à l'autre. Options : (clé, texte) ou (clé, texte, icône)."""
+
     changed = Signal(str)
+    PAD = 3
 
     def __init__(self, options, value):
         super().__init__()
-        self.setObjectName("seg")
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(3, 3, 3, 3)
-        lay.setSpacing(2)
-        self.group = QButtonGroup(self)
-        self.group.setExclusive(True)
-        self.buttons = {}
-        for key, text in options:
-            b = QPushButton(text)
-            b.setObjectName("segbtn")
-            b.setCheckable(True)
-            b.setCursor(Qt.PointingHandCursor)
-            b.setChecked(key == value)
-            b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
-            self.group.addButton(b)
-            lay.addWidget(b)
-            self.buttons[key] = b
+        self._opts = [(o[0], o[1], o[2] if len(o) > 2 else None) for o in options]
+        self._value = value
+        self._hover = -1
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFixedHeight(38)
+        self._seg_w = self._measure()
+        self.setFixedWidth(self._seg_w * len(self._opts) + 2 * self.PAD)
+        self._x = float(self._target_x())
+        self._anim = QPropertyAnimation(self, b"thumb", self)
+        self._anim.setDuration(180)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+
+    def _measure(self):
+        fm = QFontMetrics(self.font())
+        return max(fm.horizontalAdvance(t) + (26 if ic else 0) + 36 for _, t, ic in self._opts)
+
+    def _index(self):
+        return next((i for i, (k, _, _) in enumerate(self._opts) if k == self._value), 0)
+
+    def _target_x(self):
+        return self.PAD + self._index() * self._seg_w
+
+    def value(self):
+        return self._value
+
+    def set_value(self, key, animate=True):
+        if key == self._value:
+            return
+        self._value = key
+        self._anim.stop()
+        if animate:
+            self._anim.setStartValue(self._x)
+            self._anim.setEndValue(float(self._target_x()))
+            self._anim.start()
+        else:
+            self._x = float(self._target_x())
+        self.update()
+
+    def _get_x(self):
+        return self._x
+
+    def _set_x(self, v):
+        self._x = v
+        self.update()
+
+    thumb = Property(float, _get_x, _set_x)
+
+    def _at(self, x):
+        i = int((x - self.PAD) // self._seg_w)
+        return i if 0 <= i < len(self._opts) else -1
+
+    def mouseMoveEvent(self, e):
+        i = self._at(e.position().x())
+        if i != self._hover:
+            self._hover = i
+            self.update()
+
+    def leaveEvent(self, e):
+        self._hover = -1
+        self.update()
+
+    def mousePressEvent(self, e):
+        i = self._at(e.position().x())
+        if e.button() == Qt.LeftButton and i >= 0:
+            self._choose(i)
+
+    def keyPressEvent(self, e):
+        step = {Qt.Key_Left: -1, Qt.Key_Right: 1}.get(e.key())
+        if step:
+            self._choose(max(0, min(len(self._opts) - 1, self._index() + step)))
+        else:
+            super().keyPressEvent(e)
+
+    def _choose(self, i):
+        key = self._opts[i][0]
+        if key != self._value:
+            self.set_value(key)
+            self.changed.emit(key)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(C.t2) if self.hasFocus() else QColor(C.line), 1))
+        p.setBrush(QColor(C.bg))
+        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 10, 10)
+        h = self.height() - 2 * self.PAD
+        p.setPen(QPen(QColor(C.line2), 1))
+        p.setBrush(QColor(C.raised))
+        p.drawRoundedRect(QRectF(self._x + 0.5, self.PAD + 0.5, self._seg_w - 1, h - 1), 7, 7)
+        fm = QFontMetrics(self.font())
+        p.setFont(self.font())
+        for i, (key, text, icon) in enumerate(self._opts):
+            color = C.t1 if key == self._value or i == self._hover else C.t2
+            left = self.PAD + i * self._seg_w
+            content = fm.horizontalAdvance(text) + (26 if icon else 0)
+            x = left + (self._seg_w - content) / 2
+            if icon:
+                p.drawPixmap(int(x), (self.height() - 16) // 2, icons.pixmap(icon, color, 16))
+                x += 26
+            p.setPen(QColor(color))
+            p.drawText(QRectF(x, 0, fm.horizontalAdvance(text) + 2, self.height()), Qt.AlignVCenter | Qt.AlignLeft, text)
 
 
 class Select(QComboBox):

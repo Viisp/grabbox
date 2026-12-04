@@ -55,12 +55,6 @@ QPushButton#nav {{ background: transparent; color: {C.t2}; text-align: left; pad
 QPushButton#nav:hover {{ background: {C.surface}; color: {C.t1}; }}
 QPushButton#nav:checked {{ background: {C.raised}; color: {C.t1}; border: 1px solid {C.line2}; }}
 
-QFrame#seg {{ background: {C.bg}; border: 1px solid {C.line}; border-radius: 10px; }}
-QPushButton#segbtn {{ background: transparent; color: {C.t2}; border: 1px solid transparent;
-    border-radius: 7px; min-height: 28px; padding: 0 14px; }}
-QPushButton#segbtn:hover {{ color: {C.t1}; }}
-QPushButton#segbtn:checked {{ background: {C.raised}; color: {C.t1}; border: 1px solid {C.line2}; }}
-
 QComboBox {{ background: {C.raised}; border: 1px solid {C.line2}; border-radius: 8px;
     padding: 0 32px 0 12px; min-height: 36px; }}
 QComboBox:hover {{ background: {C.hover}; }}

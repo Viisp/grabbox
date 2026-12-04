@@ -1,4 +1,4 @@
-"""Comportements : dépôt sur le trou noir, lien invalide, annulation d'un gros téléchargement."""
+"""Comportements : lien invalide, annulation d'un gros téléchargement, liens de redirection, pages web."""
 import os
 import sys
 import tempfile
@@ -10,13 +10,12 @@ tmp = Path(tempfile.mkdtemp(prefix="grabbox-test-"))
 os.environ["APPDATA"] = str(tmp)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
+from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtWidgets import QApplication
 
 from grabbox.config import Config
 from grabbox.engine import Manager
-from grabbox.ui.dropzone import BlackHole
+from grabbox.ui.dropzone import extract_urls
 
 app = QApplication([])
 cfg = Config()
@@ -31,16 +30,6 @@ def wait(cond, secs=60):
         time.sleep(0.05)
     return cond()
 
-
-# 1) trou noir : un dépôt de texte contenant un lien émet bien le signal
-got = []
-hole = BlackHole()
-hole.dropped.connect(got.extend)
-m = QMimeData()
-m.setText("salut https://example.com/a.zip.")
-hole.dropEvent(QDropEvent(QPointF(5, 5), Qt.CopyAction, m, Qt.LeftButton, Qt.NoModifier))
-assert got == ["https://example.com/a.zip"], got
-print("trou noir : OK", got)
 
 # 2) lien invalide -> erreur claire
 bad = mgr.add("pas-un-lien")
@@ -57,21 +46,7 @@ leftovers = [p.name for p in (tmp / "dl").rglob("*") if p.is_file()]
 assert not leftovers, leftovers
 print("annulation : OK, aucun fichier résiduel")
 
-# 4) trou noir : l'image se charge, tourne pendant le survol et s'arrête ensuite
-assert not hole._pm.isNull()
-hole._set_over(True)
-hole._step()
-assert hole._angle != 0.0 and hole._spin.isActive()
-hole._set_over(False)
-assert hole._angle == 0.0 and not hole._spin.isActive()
-hole.show()
-app.processEvents()
-hole.grab().save(str(tmp / "hole.png"))
-print("trou noir image/rotation : OK", tmp / "hole.png")
-
 # 5) liens de redirection : Google Images dépose /imgres?imgurl=..., on veut l'image réelle
-from grabbox.ui.dropzone import extract_urls
-
 g = QMimeData()
 g.setUrls([QUrl("https://www.google.com/imgres?q=test&imgurl=https%3A%2F%2Fexample.com%2Fphotos%2Fchat.jpg&imgrefurl=https%3A%2F%2Fexample.com%2Fpage&tbnid=x")])
 g.setHtml('<img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:abc">')

@@ -1,10 +1,11 @@
 """Réglages et historique, stockés dans %APPDATA%\\GrabBox (hors du dépôt)."""
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))  # _MEIPASS : version installée
 ASSETS = ROOT / "assets"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "GrabBox"
 BASE = Path.home() / "Downloads" / "GrabBox"
@@ -27,7 +28,6 @@ DEFAULTS = {
     "max_height": 0,        # 0 = meilleure qualité
     "auto_start": True,
     "notify": True,
-    "blackhole": True,      # trou noir flottant
     "tray_hint_shown": False,
 }
 

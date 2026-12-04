@@ -1,14 +1,8 @@
-"""Glisser-déposer : extrait des liens de n'importe quoi (lien, texte, page web, raccourci .url) et trou noir flottant."""
+"""Glisser-déposer : extrait des liens de n'importe quoi (lien, texte, page web, raccourci .url)."""
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from PySide6.QtCore import QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
-
-from ..config import ASSETS
-from .theme import C
 
 URL_RE = re.compile(r"https?://[^\s<>\"'\]\)]+", re.I)
 
@@ -67,104 +61,3 @@ def _urls_from_file(path):
         return _clean(URL_RE.findall(p.read_text(encoding="utf-8", errors="ignore")))
     except OSError:
         return []
-
-
-class BlackHole(QWidget):
-    """Petit trou noir flottant, toujours au premier plan : on y lâche un lien, il l'avale.
-    Immobile au repos ; il tourne seulement pendant qu'un objet le survole."""
-
-    dropped = Signal(list)
-    open_requested = Signal()
-    hide_requested = Signal()
-
-    SIZE = 96
-
-    def __init__(self):
-        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAcceptDrops(True)
-        self.setFixedSize(self.SIZE, self.SIZE)
-        self.setToolTip("Glisse un lien ici. Double-clic pour ouvrir GrabBox.")
-        self.setCursor(Qt.OpenHandCursor)
-        self._pm = QPixmap(str(ASSETS / "trou-noir.png")).scaled(
-            self.SIZE * 2, self.SIZE * 2, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self._pm.setDevicePixelRatio(2)
-        self._over = False
-        self._angle = 0.0
-        self._drag = None
-        self._spin = QTimer(self)
-        self._spin.setInterval(16)
-        self._spin.timeout.connect(self._step)
-
-    def place_default(self):
-        geo = QApplication.primaryScreen().availableGeometry()
-        self.move(geo.right() - self.SIZE - 24, geo.bottom() - self.SIZE - 24)
-
-    def _step(self):
-        self._angle = (self._angle - 4.0) % 360
-        self.update()
-
-    def _set_over(self, on):
-        self._over = on
-        if on:
-            self._spin.start()
-        else:
-            self._spin.stop()
-            self._angle = 0.0
-        self.update()
-
-    # -- dépôt --
-    def dragEnterEvent(self, e):
-        if extract_urls(e.mimeData()):
-            e.acceptProposedAction()
-            self._set_over(True)
-
-    def dragLeaveEvent(self, e):
-        self._set_over(False)
-
-    def dropEvent(self, e):
-        self._set_over(False)
-        urls = extract_urls(e.mimeData())
-        if urls:
-            e.acceptProposedAction()
-            self.dropped.emit(urls)
-
-    # -- déplacement à la souris --
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            self.setCursor(Qt.ClosedHandCursor)
-
-    def mouseMoveEvent(self, e):
-        if self._drag is not None:
-            self.move(e.globalPosition().toPoint() - self._drag)
-
-    def mouseReleaseEvent(self, e):
-        self._drag = None
-        self.setCursor(Qt.OpenHandCursor)
-
-    def contextMenuEvent(self, e):
-        menu = QMenu(self)
-        menu.addAction("Ouvrir GrabBox", self.open_requested.emit)
-        menu.addAction("Masquer le trou noir", self.hide_requested.emit)
-        menu.exec(e.globalPos())
-
-    def mouseDoubleClickEvent(self, e):
-        self.open_requested.emit()
-
-    # -- dessin --
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
-        c = QPointF(self.width() / 2, self.height() / 2)
-        p.translate(c)
-        p.rotate(self._angle)
-        p.translate(-c)
-        p.drawPixmap(0, 0, self._pm)
-        p.resetTransform()
-        if self._over:  # flèche blanche au centre : « lâche ici »
-            p.setPen(QPen(QColor(C.t1), 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.drawLine(QPointF(c.x(), c.y() - 11), QPointF(c.x(), c.y() + 10))
-            p.drawLine(QPointF(c.x() - 8, c.y() + 2), QPointF(c.x(), c.y() + 10))
-            p.drawLine(QPointF(c.x() + 8, c.y() + 2), QPointF(c.x(), c.y() + 10))

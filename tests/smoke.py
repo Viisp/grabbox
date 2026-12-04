@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 from grabbox.config import Config, History
 from grabbox.engine import Manager
-from grabbox.ui.dropzone import BlackHole, extract_urls
+from grabbox.ui.dropzone import extract_urls
 from grabbox.ui.theme import QSS
 from grabbox.ui.window import MainWindow
 
@@ -64,9 +64,5 @@ win.grab().save(str(tmp / "downloads.png"))
 win.go(2)
 app.processEvents()
 win.grab().save(str(tmp / "settings.png"))
-hole = BlackHole()
-hole.show()
-app.processEvents()
-hole.grab().save(str(tmp / "hole.png"))
 print("files:", sorted(str(p.relative_to(tmp)) for p in (tmp / "dl").rglob("*") if p.is_file()))
 print("out:", tmp)

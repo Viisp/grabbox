@@ -231,7 +231,7 @@ class DownloadsPage(QWidget):
         box.box.addSpacing(12)
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.mode = Segmented([("video", "Vidéo MP4"), ("audio", "Audio MP3")], cfg["mode"])
+        self.mode = Segmented([("video", "Vidéo MP4", "video"), ("audio", "Audio MP3", "audio")], cfg["mode"])
         self.mode.changed.connect(self._set_mode)
         row.addWidget(self.mode)
         hint = Elided("Pour les pages vidéo. Les fichiers directs gardent leur format.", "faint")
@@ -343,7 +343,6 @@ class HistoryPage(QWidget):
 
 class SettingsPage(QWidget):
     autostart_changed = Signal(bool)
-    blackhole_changed = Signal(bool)
 
     def __init__(self, cfg):
         super().__init__()
@@ -385,9 +384,6 @@ class SettingsPage(QWidget):
         notify = Toggle(cfg["notify"])
         notify.toggled.connect(lambda v: cfg.set("notify", v))
         opts.add_row(Row("Notification en fin de téléchargement", "Quand la fenêtre est réduite dans la zone de notification", notify))
-        self.hole = Toggle(cfg["blackhole"])
-        self.hole.toggled.connect(self.blackhole_changed.emit)
-        opts.add_row(Row("Trou noir flottant", "Petite cible toujours visible : lâche-y un lien, une image ou du texte pour l'avaler", self.hole))
         self.lay.addWidget(opts)
         self.lay.addSpacing(8)
 
