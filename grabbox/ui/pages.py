@@ -279,7 +279,10 @@ class DownloadsPage(QWidget):
             self.cards[job.id] = card
             self.lay.insertWidget(1, card)
         elif job.id not in self.manager.jobs:
-            self.cards.pop(job.id, None)
+            gone = self.cards.pop(job.id, None)
+            if gone is not None:
+                gone.setParent(None)
+                gone.deleteLater()
         else:
             card.refresh()
         self.cards = {i: c for i, c in self.cards.items() if i in self.manager.jobs}

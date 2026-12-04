@@ -18,6 +18,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 _ids = itertools.count(1)
 MAX_PARALLEL = 4        # téléchargements simultanés ; les autres attendent
 MAX_PAGE_FILES = 80     # ressources prises sur une même page
+MAX_PROBES = 6          # analyses de liens simultanées
 FILE_EXTS = set().union(*(exts for key, _, exts in CATEGORIES if key != "other"))
 
 
@@ -155,6 +156,8 @@ class Job:
         self.cancel = False
         self.referer = None         # page d'origine : certains sites refusent les images sans elle
         self.children = []          # pour kind == "page" : adresses des fichiers trouvés
+        self.is_html = False        # le lien répond par une page web, pas un fichier
+        self.probe_error = ""
 
 
 class Manager(QObject):
@@ -165,6 +168,7 @@ class Manager(QObject):
         self.cfg = cfg
         self.jobs = {}
         self._slots = threading.Semaphore(MAX_PARALLEL)
+        self._probes = threading.Semaphore(MAX_PROBES)
 
     # -- API publique --
     def add(self, url, referer=None):
@@ -193,15 +197,25 @@ class Manager(QObject):
         job.cancel = True
         self.jobs.pop(job.id, None)
 
+    def _discard(self, job):
+        """Retire un lien sans intérêt (ex. sous-page trouvée sur une page) et prévient l'interface."""
+        self.jobs.pop(job.id, None)
+        self.changed.emit(job)
+
     # -- analyse --
     def _resolve(self, job):
         try:
             if not valid_url(job.url):
                 raise ValueError("Lien invalide (http ou https attendu)")
-            if not self._probe_file(job):
-                # site connu de yt-dlp -> yt-dlp ; sinon on lit la page, et yt-dlp reste le dernier recours
-                if known_site(job.url) or not self._probe_page(job):
-                    self._probe_media(job)
+            with self._probes:
+                if not self._probe_file(job):
+                    if job.referer:     # trouvé sur une page : on ne suit pas les sous-pages
+                        if job.is_html:
+                            return self._discard(job)
+                        raise ValueError(job.probe_error or "Fichier inaccessible")
+                    # site connu de yt-dlp -> yt-dlp ; sinon on lit la page, et yt-dlp reste le dernier recours
+                    if known_site(job.url) or not self._probe_page(job):
+                        self._probe_media(job)
             job.status = "done" if job.kind == "page" else "ready"
         except Exception as e:
             job.status, job.error = "error", clean_error(e)
@@ -217,6 +231,17 @@ class Manager(QObject):
         if job.referer:
             headers["Referer"] = job.referer
         return urllib.request.Request(job.url, headers=headers)
+
+    def _open(self, job, timeout):
+        """Ouvre l'adresse ; si le site limite le débit (429/503), attend et réessaie quelques fois."""
+        for attempt in range(4):
+            try:
+                return urllib.request.urlopen(self._request(job), timeout=timeout)
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 503) or attempt == 3 or job.cancel:
+                    raise
+                retry_after = e.headers.get("Retry-After", "")
+                time.sleep(min(int(retry_after), 15) if retry_after.isdigit() else 2 * (attempt + 1))
 
     def _probe_page(self, job):
         """Page web ordinaire : on cherche ce qu'elle contient. Renvoie False si rien n'est téléchargeable."""
@@ -238,9 +263,10 @@ class Manager(QObject):
 
     def _probe_file(self, job):
         try:
-            with urllib.request.urlopen(self._request(job), timeout=15) as resp:
+            with self._open(job, 15) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 if not ctype or ctype.startswith("text/html"):
+                    job.is_html = True
                     return False
                 size = resp.headers.get("Content-Length")
                 job.kind, job.content_type = "file", ctype
@@ -248,7 +274,8 @@ class Manager(QObject):
                 job.size = int(size) if size and size.isdigit() else None
                 job.category = category_of(job.title, ctype)
                 return True
-        except Exception:
+        except Exception as e:
+            job.probe_error = clean_error(e)
             return False
 
     def _probe_media(self, job):
@@ -298,7 +325,7 @@ class Manager(QObject):
     def _download_file(self, job):
         part = None
         try:
-            with urllib.request.urlopen(self._request(job), timeout=30) as resp:
+            with self._open(job, 30) as resp:
                 folder = self.cfg.folder(job.category)
                 target = unique_path(os.path.join(folder, name_from_response(resp, resp.geturl())))
                 part = target + ".part"
