@@ -19,7 +19,7 @@ class MainWindow(QMainWindow):
     def __init__(self, manager, cfg, history):
         super().__init__()
         self.setWindowTitle("GrabBox")
-        self.setWindowIcon(QIcon(str(ASSETS / "grabbox.ico")))
+        self.setWindowIcon(QIcon(str(ASSETS / "app.ico")))
         self.resize(940, 700)
         self.setMinimumSize(760, 560)
         self.quitting = False

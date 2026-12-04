@@ -25,7 +25,7 @@ def run():
         pass
     app = QApplication(sys.argv)
     app.setApplicationName("GrabBox")
-    app.setWindowIcon(QIcon(str(ASSETS / "grabbox.ico")))
+    app.setWindowIcon(QIcon(str(ASSETS / "app.ico")))
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
     font = QFont("Segoe UI Variable Text")
@@ -51,7 +51,7 @@ def run():
     hole = BlackHole()
     hole.place_default()
 
-    tray = QSystemTrayIcon(QIcon(str(ASSETS / "grabbox.ico")), app)
+    tray = QSystemTrayIcon(QIcon(str(ASSETS / "app.ico")), app)
     tray.setToolTip("GrabBox")
     menu = QMenu()
     open_act = QAction("Ouvrir GrabBox", menu)
