@@ -20,6 +20,7 @@ FFMPEG_DIR = ROOT / "bin"   # ffmpeg.exe livré avec l'installeur ; sinon celui 
 MAX_PARALLEL = 4        # téléchargements simultanés ; les autres attendent
 MAX_PAGE_FILES = 80     # ressources prises sur une même page
 MAX_PROBES = 6          # analyses de liens simultanées
+HOST_LIMIT = 2          # connexions simultanées vers un même site : au-delà, beaucoup de sites répondent 429
 FILE_EXTS = set().union(*(exts for key, _, exts in CATEGORIES if key != "other"))
 
 
@@ -55,6 +56,19 @@ def known_site(url):
     from yt_dlp.extractor import gen_extractor_classes
 
     return any(ie.ie_key() != "Generic" and ie.suitable(url) for ie in gen_extractor_classes())
+
+
+def prewarm():
+    """Charge yt-dlp et ses extracteurs en arrière-plan au démarrage : le premier lien ne paie plus ce délai."""
+    def load():
+        try:
+            from yt_dlp.extractor import gen_extractor_classes
+
+            gen_extractor_classes()
+        except Exception:
+            pass
+
+    threading.Thread(target=load, daemon=True).start()
 
 
 def clean_error(e):
@@ -170,6 +184,7 @@ class Manager(QObject):
         self.jobs = {}
         self._slots = threading.Semaphore(MAX_PARALLEL)
         self._probes = threading.Semaphore(MAX_PROBES)
+        self._hosts, self._hosts_lock = {}, threading.Lock()
 
     # -- API publique --
     def add(self, url, referer=None):
@@ -197,6 +212,13 @@ class Manager(QObject):
     def remove(self, job):
         job.cancel = True
         self.jobs.pop(job.id, None)
+        self.changed.emit(job)
+
+    def shutdown(self):
+        """À la fermeture : demande l'arrêt de tous les téléchargements pour ne pas laisser de fichiers .part."""
+        for job in list(self.jobs.values()):
+            job.cancel = True
+        time.sleep(0.5)
 
     def _discard(self, job):
         """Retire un lien sans intérêt (ex. sous-page trouvée sur une page) et prévient l'interface."""
@@ -227,6 +249,11 @@ class Manager(QObject):
         elif job.status == "ready" and self.cfg["auto_start"] and not job.cancel:
             self.start(job)
 
+    def _host_slot(self, url):
+        host = urlparse(url).netloc.lower()
+        with self._hosts_lock:
+            return self._hosts.setdefault(host, threading.Semaphore(HOST_LIMIT))
+
     def _request(self, job, accept="*/*"):
         headers = {"User-Agent": UA, "Accept": accept}
         if job.referer:
@@ -242,7 +269,7 @@ class Manager(QObject):
                 if e.code not in (429, 503) or attempt == 3 or job.cancel:
                     raise
                 retry_after = e.headers.get("Retry-After", "")
-                time.sleep(min(int(retry_after), 15) if retry_after.isdigit() else 2 * (attempt + 1))
+                time.sleep(min(int(retry_after), 20) if retry_after.isdigit() else 3 * (attempt + 1))
 
     def _probe_page(self, job):
         """Page web ordinaire : on cherche ce qu'elle contient. Renvoie False si rien n'est téléchargeable."""
@@ -264,7 +291,7 @@ class Manager(QObject):
 
     def _probe_file(self, job):
         try:
-            with self._open(job, 15) as resp:
+            with self._host_slot(job.url), self._open(job, 15) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 if not ctype or ctype.startswith("text/html"):
                     job.is_html = True
@@ -282,7 +309,7 @@ class Manager(QObject):
     def _probe_media(self, job):
         import yt_dlp
 
-        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "noplaylist": True,
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20,
                                "skip_download": True, "logger": _Silent()}) as ydl:
             info = ydl.extract_info(job.url, download=False)
         job.kind = "media"
@@ -294,7 +321,8 @@ class Manager(QObject):
         if thumb:
             try:
                 req = urllib.request.Request(thumb, headers={"User-Agent": UA})
-                job.thumb = urllib.request.urlopen(req, timeout=8).read()
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    job.thumb = r.read(3_000_000)
             except Exception:
                 pass
 
@@ -326,7 +354,7 @@ class Manager(QObject):
     def _download_file(self, job):
         part = None
         try:
-            with self._open(job, 30) as resp:
+            with self._host_slot(job.url), self._open(job, 30) as resp:
                 folder = self.cfg.folder(job.category)
                 target = unique_path(os.path.join(folder, name_from_response(resp, resp.geturl())))
                 part = target + ".part"
@@ -388,7 +416,7 @@ class Manager(QObject):
 
         opts = {
             "quiet": True, "no_warnings": True, "noplaylist": True, "windows_filenames": True,
-            "noprogress": True, "logger": _Silent(),
+            "noprogress": True, "logger": _Silent(), "socket_timeout": 20,
             "paths": {"home": self.cfg.folder(job.category)}, "outtmpl": "%(title).100B.%(ext)s",
             "progress_hooks": [hook], "postprocessor_hooks": [post],
         }
@@ -404,7 +432,8 @@ class Manager(QObject):
             opts["merge_output_format"] = "mp4"
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(job.url, download=True)
-        path = info["requested_downloads"][0]["filepath"]
+        done = info.get("requested_downloads") or []
+        path = done[0]["filepath"] if done else ydl.prepare_filename(info)
         job.path, job.filename = path, os.path.basename(path)
         job.size = os.path.getsize(path)
         job.category = category_of(job.filename)

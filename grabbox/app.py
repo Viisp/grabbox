@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import system
 from .config import ASSETS, ROOT, Config, History
-from .engine import Manager
+from .engine import Manager, prewarm
 from .ui.theme import QSS
 from .ui.window import MainWindow
 
@@ -45,6 +45,7 @@ def run():
 
     cfg, history = Config(), History()
     manager = Manager(cfg)
+    prewarm()
     win = MainWindow(manager, cfg, history)
 
     tray = QSystemTrayIcon(QIcon(str(ASSETS / "app.ico")), app)
@@ -89,6 +90,7 @@ def run():
     def quit_app():
         win.quitting = True
         tray.hide()
+        manager.shutdown()
         app.quit()
 
     manager.changed.connect(on_change)

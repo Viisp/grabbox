@@ -99,7 +99,7 @@ class Thumb(QLabel):
 class ItemCard(QFrame):
     """Une ligne de la liste : état, progression et actions d'un téléchargement."""
 
-    def __init__(self, job, manager, on_done_click):
+    def __init__(self, job, manager):
         super().__init__()
         self.job, self.manager = job, manager
         self.setObjectName("card")
@@ -145,7 +145,6 @@ class ItemCard(QFrame):
         j, m = self.job, self.manager
         self.thumb.set_job(j)
         self.title.setText(j.title)
-        self.title.setObjectName("h2")
         indeterminate = j.status in ("info", "processing") or (j.status == "downloading" and j.progress is None)
         self.bar.setVisible(j.status in ("info", "downloading", "processing"))
         self.bar.set_value(j.progress, indeterminate)
@@ -168,9 +167,11 @@ class ItemCard(QFrame):
                 self._act("Réessayer", "secondary", lambda: m.retry(j), "retry")
                 self._act("", "ghost", self._remove, "x", "Retirer")
 
-        self.meta.setObjectName("err" if j.status == "error" else "faint")
-        self.meta.style().unpolish(self.meta)
-        self.meta.style().polish(self.meta)
+        style = "err" if j.status == "error" else "faint"
+        if self.meta.objectName() != style:          # repolir le style coûte cher : seulement quand il change
+            self.meta.setObjectName(style)
+            self.meta.style().unpolish(self.meta)
+            self.meta.style().polish(self.meta)
         self.meta.setText(self._meta_text())
 
     def _meta_text(self):
@@ -207,10 +208,19 @@ class ItemCard(QFrame):
         self.job.cancel = True
 
     def _remove(self):
-        self.manager.remove(self.job)
-        self.setParent(None)
-        self.deleteLater()
-        self.removed = True
+        self.manager.remove(self.job)       # la page retire la carte et réaffiche l'état vide
+
+
+class LinkInput(QPlainTextEdit):
+    """Zone de saisie des liens : Entrée valide, Maj+Entrée passe à la ligne."""
+
+    submitted = Signal()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter) and not e.modifiers() & Qt.ShiftModifier:
+            self.submitted.emit()
+        else:
+            super().keyPressEvent(e)
 
 
 class DownloadsPage(QWidget):
@@ -223,8 +233,9 @@ class DownloadsPage(QWidget):
         self.layout().setContentsMargins(0, 0, 0, 0)
 
         box = Card(padding=16)
-        self.input = QPlainTextEdit()
-        self.input.setPlaceholderText("Un lien par ligne, ou glisse-les n'importe où dans la fenêtre")
+        self.input = LinkInput()
+        self.input.submitted.connect(self.add_links)
+        self.input.setPlaceholderText("Colle un ou plusieurs liens puis Entrée, ou glisse-les n'importe où dans la fenêtre")
         self.input.setFixedHeight(84)
         self.input.setAcceptDrops(False)  # le dépôt est géré par la fenêtre, pas inséré comme texte
         box.box.addWidget(self.input)
@@ -252,12 +263,6 @@ class DownloadsPage(QWidget):
     def _set_mode(self, key):
         self.cfg.set("mode", key)
 
-    def keyPressEvent(self, e):
-        if e.key() in (Qt.Key_Return, Qt.Key_Enter) and e.modifiers() & Qt.ControlModifier:
-            self.add_links()
-        else:
-            super().keyPressEvent(e)
-
     def add_links(self):
         text = self.input.toPlainText()
         self.input.clear()
@@ -265,27 +270,27 @@ class DownloadsPage(QWidget):
 
     def add_urls(self, urls):
         """Ajoute des liens (saisis, collés ou déposés) sans doublon avec les téléchargements en cours."""
-        active = {c.job.url for c in self.cards.values()}
+        busy = ("info", "ready", "queued", "downloading", "processing")
+        active = {c.job.url for c in self.cards.values() if c.job.status in busy}     # un lien terminé peut être re-téléchargé
         for url in dict.fromkeys(urls):
             if url not in active:
                 self.manager.add(url)
 
     def on_change(self, job):
         card = self.cards.get(job.id)
+        alive = job.id in self.manager.jobs
         if card is None:
-            if job.id not in self.manager.jobs:
+            if not alive:
                 return
-            card = ItemCard(job, self.manager, None)
+            card = ItemCard(job, self.manager)
             self.cards[job.id] = card
             self.lay.insertWidget(1, card)
-        elif job.id not in self.manager.jobs:
-            gone = self.cards.pop(job.id, None)
-            if gone is not None:
-                gone.setParent(None)
-                gone.deleteLater()
+        elif not alive:
+            del self.cards[job.id]
+            card.setParent(None)
+            card.deleteLater()
         else:
             card.refresh()
-        self.cards = {i: c for i, c in self.cards.items() if i in self.manager.jobs}
         self.empty.setVisible(not self.cards)
 
 
@@ -300,11 +305,19 @@ class HistoryPage(QWidget):
         self.lay.addLayout(self.holder)
         self.clear_btn = button("Vider l'historique", "danger", compact=True)
         self.clear_btn.clicked.connect(self._clear)
+        self._shown = self.PAGE
         self.lay.addWidget(self.clear_btn, 0, Qt.AlignLeft)
         self.lay.addStretch()
 
+    PAGE = 40   # lignes construites par paquet : ouvrir l'historique reste instantané même avec des centaines d'entrées
+
     def showEvent(self, e):
         super().showEvent(e)
+        self._shown = self.PAGE
+        self.refresh()
+
+    def _more(self):
+        self._shown += self.PAGE
         self.refresh()
 
     def _clear(self):
@@ -312,17 +325,20 @@ class HistoryPage(QWidget):
         self.refresh()
 
     def refresh(self):
+        self.setUpdatesEnabled(False)
         while self.holder.count():
             w = self.holder.takeAt(0).widget()
             if w:
+                w.setParent(None)
                 w.deleteLater()
         items = self.history.items
         self.clear_btn.setVisible(bool(items))
         if not items:
             self.holder.addWidget(label("Rien pour l'instant.", "faint"))
+            self.setUpdatesEnabled(True)
             return
         card = Card()
-        for i, it in enumerate(items[:100]):
+        for i, it in enumerate(items[:self._shown]):
             bits = [LABELS.get(it.get("category"), ""), fmt_size(it.get("size")), it.get("date", "")]
             row = Row(it.get("filename") or it["title"], "  ·  ".join(b for b in bits if b), icon=it.get("category", "other"))
             box = QHBoxLayout()
@@ -339,6 +355,11 @@ class HistoryPage(QWidget):
             row.layout().addLayout(box)
             card.add_row(row)
         self.holder.addWidget(card)
+        if len(items) > self._shown:
+            more = button(f"Afficher plus ({len(items) - self._shown} restants)", "secondary", compact=True)
+            more.clicked.connect(self._more)
+            self.holder.addWidget(more, 0, Qt.AlignLeft)
+        self.setUpdatesEnabled(True)
 
 
 class SettingsPage(QWidget):

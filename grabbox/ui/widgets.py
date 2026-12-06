@@ -38,6 +38,8 @@ class Elided(QLabel):
         self._full = text
 
     def setText(self, text):
+        if text == self._full and self.toolTip() == text:
+            return
         self._full = text
         super().setText(text)
         self.setToolTip(text)
@@ -290,11 +292,23 @@ class Progress(QWidget):
 
     def set_value(self, v, indeterminate=False):
         self.value = None if indeterminate or v is None else max(0.0, min(100.0, v))
-        if self.value is None and not self._timer.isActive():
-            self._timer.start()
-        elif self.value is not None:
-            self._timer.stop()
+        self._sync()
         self.update()
+
+    def _sync(self):
+        run = self.value is None and self.isVisible()
+        if run and not self._timer.isActive():
+            self._timer.start()
+        elif not run and self._timer.isActive():
+            self._timer.stop()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._sync()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._sync()
 
     def _tick(self):
         self._t = (self._t + 0.025) % 1.0

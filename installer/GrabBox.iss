@@ -1,6 +1,6 @@
 ; Installeur GrabBox (Inno Setup 6). Compilé par build.ps1 : le dossier build\dist\GrabBox doit exister.
 #define AppName "GrabBox"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 
 [Setup]
 AppId={{B7E1C0D4-5A2F-4E3B-9C61-7D8A2F4E1B90}

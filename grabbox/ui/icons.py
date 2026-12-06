@@ -1,4 +1,6 @@
 """Icônes de trait (jeu Lucide), une seule taille et un seul trait dans toute l'app."""
+import functools
+
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
@@ -24,6 +26,7 @@ PATHS = {
 }
 
 
+@functools.lru_cache(maxsize=512)
 def pixmap(name, color, size=16, stroke=1.5, dpr=2):
     sw = stroke * 24 / size
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
