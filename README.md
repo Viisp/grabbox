@@ -12,7 +12,7 @@ Téléchargeur pour Windows, 100 % local. Colle un lien ou glisse-le dans la fen
 
 ## Installation
 
-Python 3.11 ou plus récent, Windows 10/11, [ffmpeg](https://ffmpeg.org/) dans le `PATH` (fusion vidéo + audio, conversion MP3).
+Python 3.11 ou plus récent, Windows 10/11, [ffmpeg](https://ffmpeg.org/) dans le `PATH` (fusion vidéo + audio, conversion MP3), [Deno](https://deno.com/) dans le `PATH` (`winget install DenoLand.Deno`) : yt-dlp s'en sert pour résoudre le défi JavaScript de YouTube, sans quoi YouTube bride le débit.
 
 ```powershell
 python -m venv .venv
