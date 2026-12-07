@@ -7,11 +7,12 @@ from PySide6.QtGui import QAction, QFont, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import system, updater
-from .config import ASSETS, ROOT, Config, History
+from . import autoupdate, system, updater
+from .config import ASSETS, DATA, ROOT, Config, History
 from .engine import Manager, prewarm
 from .ui.theme import QSS
 from .ui.window import MainWindow
+from .version import VERSION
 
 SERVER_NAME = "GrabBox-single-instance"
 
@@ -106,6 +107,14 @@ def run():
     tray.setContextMenu(menu)
     tray.activated.connect(lambda r: show_window() if r == QSystemTrayIcon.Trigger else None)
     tray.show()
+
+    # mise à jour de GrabBox elle-même (pas seulement yt-dlp) : jamais pendant un téléchargement
+    busy_states = ("info", "queued", "downloading", "processing")
+    upd = autoupdate.Updater(
+        "GrabBox", "grabbox", VERSION, auto=lambda: cfg["auto_update"], quit_app=quit_app, data_dir=DATA,
+        busy=lambda: any(j.status in busy_states for j in manager.jobs.values()),
+        relaunch_args=lambda: "" if win.isVisible() else "--hidden", parent_window=lambda: win if win.isVisible() else None)
+    upd.start()
 
     if "--hidden" not in sys.argv:
         show_window()

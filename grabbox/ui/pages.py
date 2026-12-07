@@ -11,6 +11,7 @@ from ..config import LABELS
 from . import icons
 from .theme import C
 from .widgets import Card, Elided, Progress, Row, Segmented, Select, Toggle, button, label
+from ..version import VERSION
 
 
 def fmt_size(n):
@@ -413,6 +414,10 @@ class SettingsPage(QWidget):
         self.boot = Toggle(system.autostart_enabled())
         self.boot.toggled.connect(self.autostart_changed.emit)
         sys_card.add_row(Row("Lancer avec Windows", "GrabBox démarre réduit près de l'horloge", self.boot))
+        upd = Toggle(cfg["auto_update"])
+        upd.toggled.connect(lambda v: cfg.set("auto_update", v))
+        sys_card.add_row(Row("Mettre à jour automatiquement",
+                             f"Activé : s'installe tout seul. Désactivé : GrabBox demande d'abord. Version {VERSION}", upd))
         self.lay.addWidget(sys_card)
         self.lay.addStretch()
 

@@ -29,6 +29,7 @@ DEFAULTS = {
     "auto_start": True,
     "notify": True,
     "tray_hint_shown": False,
+    "auto_update": False,   # mise à jour de GrabBox : False = demander « Mettre à jour ? », True = toute seule
 }
 
 
