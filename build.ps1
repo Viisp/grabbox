@@ -56,6 +56,7 @@ if (Test-Path build) { Remove-Item build -Recurse -Force }
     --add-data "$root\assets\app.ico;assets" --add-data "$root\assets\logo.png;assets" `
     --add-data "${Ffmpeg};bin" --add-data "${Deno};bin" @extra `
     --collect-submodules yt_dlp --collect-all yt_dlp_ejs --collect-all curl_cffi `
+    --copy-metadata yt-dlp --copy-metadata yt-dlp-ejs `
     --distpath "$root\build\dist" --workpath "$root\build\work" --specpath "$root\build" main.py
 if ($LASTEXITCODE) { throw "PyInstaller a échoué" }
 # l'exe livré doit contenir ses outils : sinon un PC sans ffmpeg/Deno retomberait dans le bridage

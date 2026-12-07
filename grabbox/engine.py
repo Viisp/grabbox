@@ -62,12 +62,9 @@ def known_site(url):
 def prewarm():
     """Charge yt-dlp et ses extracteurs en arrière-plan au démarrage : le premier lien ne paie plus ce délai."""
     def load():
-        try:
-            from yt_dlp.extractor import gen_extractor_classes
+        from . import updater
 
-            gen_extractor_classes()
-        except Exception:
-            pass
+        updater.verify()      # charge yt-dlp ; une version téléchargée qui échoue est écartée
 
     threading.Thread(target=load, daemon=True).start()
 

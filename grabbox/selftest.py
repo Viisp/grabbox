@@ -20,7 +20,9 @@ def run(url, folder, out, mode="video"):
     while time.time() < end and job.status in ("info", "ready", "queued", "downloading", "processing"):
         app.processEvents()
         time.sleep(0.1)
-    result = {"status": job.status, "error": job.error, "file": job.filename, "kind": job.kind,
+    from . import updater
+
+    result = {"ytdlp": updater.active_version(), "status": job.status, "error": job.error, "file": job.filename, "kind": job.kind,
               "ffmpeg_bundled": (FFMPEG_DIR / "ffmpeg.exe").exists(),
               "deno_bundled": (FFMPEG_DIR / "deno.exe").exists(), "frozen": bool(getattr(sys, "frozen", False))}
     with open(out, "w", encoding="utf-8") as f:

@@ -7,7 +7,7 @@ from PySide6.QtGui import QAction, QFont, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import system
+from . import system, updater
 from .config import ASSETS, ROOT, Config, History
 from .engine import Manager, prewarm
 from .ui.theme import QSS
@@ -46,6 +46,7 @@ def run():
     cfg, history = Config(), History()
     manager = Manager(cfg)
     prewarm()
+    updater.check_later()     # yt-dlp à jour en arrière-plan, pris au prochain lancement
     win = MainWindow(manager, cfg, history)
 
     tray = QSystemTrayIcon(QIcon(str(ASSETS / "app.ico")), app)
