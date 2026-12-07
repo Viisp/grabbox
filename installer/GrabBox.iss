@@ -7,7 +7,7 @@ AppId={{B7E1C0D4-5A2F-4E3B-9C61-7D8A2F4E1B90}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Viisp
-DefaultDirName={autopf}\{#AppName}
+DefaultDirName={code:DefaultDir}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -39,6 +39,15 @@ Filename: "{app}\GrabBox.exe"; Description: "Lancer GrabBox"; Flags: nowait post
 Filename: "{app}\GrabBox.exe"; Parameters: "{param:relaunch|}"; Flags: nowait; Check: IsUpdate
 
 [Code]
+// installer sur D (D:\Apps\<app>) quand ce disque existe, pour ne pas remplir C
+function DefaultDir(Param: String): String;
+begin
+  if DirExists('D:\') then
+    Result := 'D:\Apps\{#AppName}'
+  else
+    Result := ExpandConstant('{autopf}\{#AppName}');
+end;
+
 // /update=1 : installation lancée par l'app elle-même (mise à jour automatique)
 function IsUpdate: Boolean;
 begin
