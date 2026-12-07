@@ -21,7 +21,8 @@ def run(url, folder, out, mode="video"):
         app.processEvents()
         time.sleep(0.1)
     result = {"status": job.status, "error": job.error, "file": job.filename, "kind": job.kind,
-              "ffmpeg_bundled": (FFMPEG_DIR / "ffmpeg.exe").exists(), "frozen": bool(getattr(sys, "frozen", False))}
+              "ffmpeg_bundled": (FFMPEG_DIR / "ffmpeg.exe").exists(),
+              "deno_bundled": (FFMPEG_DIR / "deno.exe").exists(), "frozen": bool(getattr(sys, "frozen", False))}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False)
     sys.exit(0 if job.status == "done" else 1)

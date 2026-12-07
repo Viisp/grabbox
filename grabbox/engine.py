@@ -16,7 +16,8 @@ from .config import CATEGORIES, ROOT, category_of
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/124.0 Safari/537.36")
 _ids = itertools.count(1)
-FFMPEG_DIR = ROOT / "bin"   # ffmpeg.exe livré avec l'installeur ; sinon celui du PATH
+FFMPEG_DIR = ROOT / "bin"   # ffmpeg.exe et deno.exe livrés avec l'installeur ; sinon ceux du PATH
+FRAGMENTS = 4           # fragments HLS/DASH téléchargés en parallèle par yt-dlp
 MAX_PARALLEL = 4        # téléchargements simultanés ; les autres attendent
 MAX_PAGE_FILES = 80     # ressources prises sur une même page
 MAX_PROBES = 6          # analyses de liens simultanées
@@ -146,6 +147,20 @@ class _Silent:
     def info(self, msg): pass
     def warning(self, msg): pass
     def error(self, msg): pass
+
+
+def _js_runtimes():
+    """Moteur JS pour le défi « n » de YouTube : sans lui, YouTube bride le débit à quelques dizaines de Ko/s.
+    Deno livré dans bin/ en priorité ; sinon Deno ou Node trouvés dans le PATH."""
+    deno = FFMPEG_DIR / "deno.exe"
+    return {"deno": {"path": str(deno)} if deno.exists() else {}, "node": {}}
+
+
+def _ytdlp_opts(**extra):
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20,
+            "logger": _Silent(), "js_runtimes": _js_runtimes()}
+    opts.update(extra)
+    return opts
 
 
 class Job:
@@ -309,8 +324,7 @@ class Manager(QObject):
     def _probe_media(self, job):
         import yt_dlp
 
-        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20,
-                               "skip_download": True, "logger": _Silent()}) as ydl:
+        with yt_dlp.YoutubeDL(_ytdlp_opts(skip_download=True)) as ydl:
             info = ydl.extract_info(job.url, download=False)
         job.kind = "media"
         job.category = "audio" if job.mode == "audio" else "video"
@@ -414,12 +428,11 @@ class Manager(QObject):
                 job.status, job.progress, job.speed, job.eta = "processing", None, None, None
                 self.changed.emit(job)
 
-        opts = {
-            "quiet": True, "no_warnings": True, "noplaylist": True, "windows_filenames": True,
-            "noprogress": True, "logger": _Silent(), "socket_timeout": 20,
-            "paths": {"home": self.cfg.folder(job.category)}, "outtmpl": "%(title).100B.%(ext)s",
-            "progress_hooks": [hook], "postprocessor_hooks": [post],
-        }
+        opts = _ytdlp_opts(
+            windows_filenames=True, noprogress=True, concurrent_fragment_downloads=FRAGMENTS,
+            paths={"home": self.cfg.folder(job.category)}, outtmpl="%(title).100B.%(ext)s",
+            progress_hooks=[hook], postprocessor_hooks=[post],
+        )
         if (FFMPEG_DIR / "ffmpeg.exe").exists():
             opts["ffmpeg_location"] = str(FFMPEG_DIR)
         if job.mode == "audio":
