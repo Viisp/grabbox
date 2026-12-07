@@ -17,6 +17,14 @@ def label(text, name="", wrap=False):
 
 
 def button(text, kind="secondary", compact=False, icon=None):
+    """Bouton du thème. primary, secondary et danger sont en verre (GlassButton) ; ghost reste à plat."""
+    if kind in ("primary", "secondary", "danger"):
+        from .glass import PAD, GlassButton
+        b = GlassButton(text, kind, {"text": C.t1, "ink": C.on_accent, "accent": C.accent})
+        b.setFixedHeight((28 if compact else 36) + 2 * PAD)   # la marge sert au verre pour gonfler sans être rogné
+        if icon:
+            b.setIcon(icons.icon(icon, C.on_accent if kind == "primary" else (C.accent if kind == "danger" else C.t2)))
+        return b
     b = QPushButton(text)
     b.setObjectName(kind)
     b.setCursor(Qt.PointingHandCursor)
