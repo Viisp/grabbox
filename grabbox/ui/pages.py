@@ -10,7 +10,7 @@ from .. import system
 from ..config import LABELS
 from . import icons
 from .theme import C
-from .widgets import Card, Elided, Progress, Row, Segmented, Select, Toggle, button, label, make_folds
+from .widgets import Card, Elided, Progress, Row, Segmented, Select, Toggle, button, label, make_folds, make_tabs
 from ..version import VERSION
 
 
@@ -387,6 +387,7 @@ class SettingsPage(QWidget):
         h.addWidget(open_btn)
         h.addWidget(btn)
         self.dir_row = Row("Dossier de téléchargement", cfg["download_dir"], holder, icon="folder")
+        self.dir_row.desc.show()                         # le chemin reste visible
         folders.add_row(self.dir_row)
         sort = Toggle(cfg["sort_by_type"])
         sort.toggled.connect(lambda v: cfg.set("sort_by_type", v))
@@ -420,7 +421,7 @@ class SettingsPage(QWidget):
                              f"Activé : s'installe tout seul. Désactivé : GrabBox demande d'abord. Version {VERSION}", upd))
         self.lay.addWidget(sys_card)
         self.lay.addStretch()
-        make_folds(self.lay, cfg, ("Destination",))
+        make_tabs(self.lay, cfg, "settings")
 
     def pick(self):
         start = self.cfg["download_dir"]
