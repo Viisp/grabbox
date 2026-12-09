@@ -309,50 +309,28 @@ class GlassButton(QPushButton):
         path = QPainterPath()
         path.addRoundedRect(r, radius, radius)
 
-        # ombre douce
-        sh = _shadow(int(w), int(h), radius)
-        p.drawPixmap(QPointF(r.x() - 28, r.y() - 28), sh)
-
-        # corps : verre (dégradé vertical, plus dense en haut)
+        # style plat façon shadcn / Geist (validé par Tom le 9 déc.) : fond uni, bord fin, plus clair au survol
         top, bottom, text_color, rim = self._tone()
-        if self.kind == "secondary":                            # verre fumé : un fond sombre donne de la matière
-            p.fillPath(path, QColor(16, 16, 18, 120))
-        body = QLinearGradient(r.topLeft(), r.bottomLeft())
-        body.setColorAt(0, top)
-        body.setColorAt(1, bottom)
-        p.fillPath(path, body)
-
-        # reflet qui suit le pointeur
-        g = self._glow.value
-        if g > 0.001:
-            p.save()
-            p.setClipPath(path)
-            size = max(36.0, min(180.0, max(w, h) * 0.9))
-            glow = QRadialGradient(self._glow_pos, size)
-            strength = 0.30 if self.kind in ("primary", "danger-solid") else 0.16
-            glow.setColorAt(0, QColor(255, 255, 255, int(255 * strength * g)))
-            glow.setColorAt(0.65, QColor(255, 255, 255, 0))
-            p.fillRect(r, glow)
-            p.restore()
-
-        # ombrage des flancs (le verre s'assombrit sur les bords gauche et droit)
-        side = QLinearGradient(r.topLeft(), r.topRight())
-        side.setColorAt(0, QColor(0, 0, 0, 70))
-        side.setColorAt(0.16, QColor(0, 0, 0, 0))
-        side.setColorAt(0.84, QColor(0, 0, 0, 0))
-        side.setColorAt(1, QColor(0, 0, 0, 70))
-        p.setPen(QPen(side, 1.6))
+        g = min(1.0, max(0.0, self._glow.value))
+        accent = QColor(self.colors["accent"])
+        k = self.kind
+        if k == "primary":
+            v = int(237 + 18 * g)
+            fill, edge = QColor(v, v, v), QColor(255, 255, 255, 0)
+        elif k == "danger-solid":
+            fill, edge = (accent.lighter(110) if g > 0.5 else accent), QColor(255, 255, 255, 0)
+        elif k == "danger":
+            fill = QColor(accent)
+            fill.setAlpha(int(26 + 24 * g))
+            edge = QColor(accent)
+            edge.setAlpha(110)
+        else:
+            v = int(10 + 22 * g)
+            fill, edge = QColor(v, v, v), QColor(255, 255, 255, int(36 + 30 * g))
+        p.fillPath(path, fill)
+        p.setPen(QPen(edge, 1.0))
         p.setBrush(Qt.NoBrush)
-        p.drawPath(path)
-
-        # liseré spéculaire : vif en haut, s'éteint vers le milieu, petit rappel en bas
-        spec = QLinearGradient(r.topLeft(), r.bottomLeft())
-        spec.setColorAt(0, QColor(255, 255, 255, int(235 * rim)))
-        spec.setColorAt(0.42, QColor(255, 255, 255, 0))
-        spec.setColorAt(0.86, QColor(255, 255, 255, 0))
-        spec.setColorAt(1, QColor(255, 255, 255, int(60 * rim)))
-        p.setPen(QPen(spec, 1.1))
-        p.drawPath(QPainterPath(path))
+        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5)
 
         # contenu : icône puis texte, centrés
         p.setPen(text_color)
