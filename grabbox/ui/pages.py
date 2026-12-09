@@ -10,7 +10,7 @@ from .. import system
 from ..config import LABELS
 from . import icons
 from .theme import C
-from .widgets import Card, Elided, Progress, Row, Segmented, Select, Toggle, button, label
+from .widgets import Card, Elided, Progress, Row, Segmented, Select, Toggle, button, label, make_folds
 from ..version import VERSION
 
 
@@ -420,6 +420,7 @@ class SettingsPage(QWidget):
                              f"Activé : s'installe tout seul. Désactivé : GrabBox demande d'abord. Version {VERSION}", upd))
         self.lay.addWidget(sys_card)
         self.lay.addStretch()
+        make_folds(self.lay, cfg, ("Destination",))
 
     def pick(self):
         start = self.cfg["download_dir"]

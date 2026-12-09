@@ -22,6 +22,7 @@ CATEGORIES = [
 LABELS = {k: label for k, label, _ in CATEGORIES}
 
 DEFAULTS = {
+    "folds": {},                # sections des réglages ouvertes / fermées
     "download_dir": str(BASE),
     "sort_by_type": True,   # sous-dossiers Vidéos, Images, Archives…
     "mode": "video",        # video | audio (pour les pages média)
