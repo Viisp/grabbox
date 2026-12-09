@@ -9,6 +9,7 @@ from ..config import ASSETS
 from . import icons
 from .dropzone import extract_urls
 from .pages import DownloadsPage, HistoryPage, SettingsPage
+from .palette import install as install_palette
 from .theme import C
 from .widgets import label
 
@@ -81,6 +82,7 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(side)
         lay.addWidget(self.stack, 1)
+        install_palette(self)
 
     def dragEnterEvent(self, e):
         if extract_urls(e.mimeData()):

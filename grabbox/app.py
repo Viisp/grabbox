@@ -11,6 +11,7 @@ from . import autoupdate, system, updater
 from .config import ASSETS, DATA, ROOT, Config, History
 from .engine import Manager, prewarm
 from .ui.theme import QSS
+from .ui.notice import notify
 from .ui.window import MainWindow
 from .version import VERSION
 
@@ -74,7 +75,7 @@ def run():
             job.logged = True
             history.add(job)
             if cfg["notify"] and not win.isVisible():
-                tray.showMessage("Téléchargement terminé", job.filename or job.title, QSystemTrayIcon.Information, 4000)
+                notify("Téléchargement terminé", job.filename or job.title, 3500)
 
     def on_hidden_to_tray():
         if not cfg["tray_hint_shown"]:
