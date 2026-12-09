@@ -421,7 +421,7 @@ class SettingsPage(QWidget):
                              f"Activé : s'installe tout seul. Désactivé : GrabBox demande d'abord. Version {VERSION}", upd))
         self.lay.addWidget(sys_card)
         self.lay.addStretch()
-        make_tabs(self.lay, cfg, "settings")
+        make_tabs(self.lay, cfg, "settings", side=True)
 
     def pick(self):
         start = self.cfg["download_dir"]
