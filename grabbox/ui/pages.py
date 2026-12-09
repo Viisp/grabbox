@@ -81,7 +81,7 @@ class Thumb(QLabel):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         path = QPainterPath()
-        path.addRoundedRect(0, 0, self.width(), self.height(), 8, 8)
+        path.addRoundedRect(0, 0, self.width(), self.height(), 4, 4)
         p.setClipPath(path)
         p.fillRect(self.rect(), Qt.GlobalColor.black if self.pm else self._color(C.raised))
         if self.pm:

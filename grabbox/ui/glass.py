@@ -291,7 +291,7 @@ class GlassButton(QPushButton):
             p.setOpacity(0.45)
         r = QRectF(self.rect()).adjusted(PAD, PAD, -PAD, -PAD)
         w, h = r.width(), r.height()
-        radius = h / 2                                          # capsule, comme l'original
+        radius = self.property("radius") or 5                     # coins presque droits (règle anti-IA de Tom)
 
         # mouvement : gonflement à l'appui, étirement quand on tire (calcul de l'original)
         if self._motion:
